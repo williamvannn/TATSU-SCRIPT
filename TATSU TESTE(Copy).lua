@@ -280,338 +280,308 @@ BringEnemy = function()
 end
 
 -- ============================================================
--- AUTO RAID COMPLETO - VERSÃO AUTO CLICK (M1 APENAS)
+-- AUTO RAID - CÓDIGO FUNCIONAL (extraído do PiHub)
+-- Fonte: bf.lua (PiHub)
 -- ============================================================
 
--- ====== CONFIGURAÇÕES ======
-_G.Raiding = false
-_G.Raid_ComprandoChip = false
+_G.Auto_Dungeon = false
+_G.Kill_Aura = false
+_G.Auto_StartRaid = false
+_G.AutoBuyChip = false
+_G.AutoSelectDungeon = false
 
-local Islands = {"Island 1", "Island 2", "Island 3", "Island 4", "Island 5"}
-local ISLAND_RADIUS = 700
-local Player = game.Players.LocalPlayer
-local Locations = workspace._WorldOrigin.Locations
+-- ====== RAID POSITIONS (GIRO) ======
+Type = 1
+RaidPos = CFrame.new(0, 25, 0)
 
--- ====== FUNÇÕES AUXILIARES ======
-
--- Teleporte rápido sem travamentos
-local function Teleportar(cf)
-    pcall(function()
-        local char = Player.Character
-        if char and char:FindFirstChild("HumanoidRootPart") then
-            char.HumanoidRootPart.CFrame = cf
-            char.HumanoidRootPart.Velocity = Vector3.zero
+spawn(function()
+    while wait(0.1) do
+        if Type == 1 then
+            RaidPos = CFrame.new(0, 25, 0)
+        elseif Type == 2 then
+            RaidPos = CFrame.new(0, 25, -40)
+        elseif Type == 3 then
+            RaidPos = CFrame.new(40, 25, 0)
+        elseif Type == 4 then
+            RaidPos = CFrame.new(0, 25, 40)
+        elseif Type == 5 then
+            RaidPos = CFrame.new(-40, 25, 0)
+        elseif Type == 6 then
+            RaidPos = CFrame.new(0, 25, 0)
         end
-    end)
-end
+    end
+end)
 
--- Verifica se está dentro de uma raid
-local function EstaEmRaid()
-    local pg = Player.PlayerGui
-    if not pg then return false end
-    local main = pg:FindFirstChild("Main")
-    if not main then return false end
-    local top = main:FindFirstChild("TopHUDList")
-    if not top then return false end
-    local timer = top:FindFirstChild("RaidTimer")
-    return timer and timer.Visible
-end
+spawn(function()
+    while wait(0.1) do
+        Type = 1
+        wait(0.9)
+        Type = 2
+        wait(0.9)
+        Type = 3
+        wait(0.9)
+        Type = 4
+        wait(0.9)
+        Type = 5
+        wait(0.9)
+    end
+end)
 
--- Verifica se tem mobs vivos em uma ilha
-local function TemMobNaIlha(pos)
-    local enemies = workspace:FindFirstChild("Enemies")
-    if not enemies then return false end
-    for _, mob in pairs(enemies:GetChildren()) do
-        local hum = mob:FindFirstChildOfClass("Humanoid")
-        local root = mob:FindFirstChild("HumanoidRootPart")
-        if hum and root and hum.Health > 0 then
-            if (root.Position - pos).Magnitude <= ISLAND_RADIUS + 100 then
-                return true
+-- ====== TEMPO DA RAID ======
+local TimeRaid = Raid:Label("")
+spawn(function()
+    pcall(function()
+        while wait() do
+            if game:GetService("Players").LocalPlayer.PlayerGui.Main.Timer.Visible == true then
+                TimeRaid:Set(game:GetService("Players").LocalPlayer.PlayerGui.Main.Timer.Text)
+            else
+                TimeRaid:Set("Wait For Dungeon")
             end
         end
-    end
-    return false
-end
-
--- Pega a posição de uma ilha pelo nome
-local function PegarIlha(nome)
-    for _, v in pairs(Locations:GetChildren()) do
-        if v.Name == nome then
-            return v
-        end
-    end
-    return nil
-end
-
--- Encontra a melhor ilha para farm (prioriza a maior com mobs)
-local function MelhorIlha()
-    for i = #Islands, 1, -1 do
-        local ilha = PegarIlha(Islands[i])
-        if ilha and TemMobNaIlha(ilha.Position) then
-            return i, ilha
-        end
-    end
-    for i = #Islands, 1, -1 do
-        local ilha = PegarIlha(Islands[i])
-        if ilha then
-            return i, ilha
-        end
-    end
-    return 1, PegarIlha(Islands[1])
-end
-
--- ====== FUNÇÕES DE COMBATE (APENAS AUTO CLICK M1) ======
-
--- Equipa a arma selecionada (usa a mesma lógica do Farm Level)
-local function EquiparArma()
-    local char = Player.Character
-    if not char then return end
-    
-    -- Tenta equipar a arma selecionada pelo usuário
-    if _G.SelectWeapon then
-        EquipWeapon(_G.SelectWeapon)
-        return
-    end
-    
-    -- Fallback: equipa a primeira arma disponível
-    for _, v in pairs(Player.Backpack:GetChildren()) do
-        if v:IsA("Tool") then
-            char.Humanoid:EquipTool(v)
-            return
-        end
-    end
-end
-
--- ATAQUE APENAS AUTO CLICK (M1) - IGUAL AO FARM LEVEL
-local function AtacarMobClick(mob)
-    if not mob or not mob.Parent then return end
-    local hum = mob:FindFirstChildOfClass("Humanoid")
-    if not hum or hum.Health <= 0 then return end
-    
-    local root = mob:FindFirstChild("HumanoidRootPart")
-    if not root then return end
-    
-    -- Posiciona em cima do mob
-    Teleportar(root.CFrame * CFrame.new(0, 10, 0))
-    
-    -- Equipa a arma (mesma do Farm Level)
-    EquiparArma()
-    
-    -- AUTO CLICK (M1) - clique esquerdo
-    pcall(function()
-        local vim = game:GetService("VirtualInputManager")
-        vim:SendMouseButtonEvent(0, 0, 0, true, game, 1)
-        task.wait(0.05)
-        vim:SendMouseButtonEvent(0, 0, 0, false, game, 1)
     end)
-end
+end)
 
--- LIMPA UMA ILHA INTEIRA COM AUTO CLICK
-local function LimparIlhaClick(pos)
-    local enemies = workspace:FindFirstChild("Enemies")
-    if not enemies then return false end
-    
-    local matou = false
-    local mobsNaIlha = {}
-    
-    -- Coleta todos os mobs da ilha
-    for _, mob in pairs(enemies:GetChildren()) do
-        local hum = mob:FindFirstChildOfClass("Humanoid")
-        local root = mob:FindFirstChild("HumanoidRootPart")
-        if hum and root and hum.Health > 0 then
-            if (root.Position - pos).Magnitude <= ISLAND_RADIUS + 100 then
-                table.insert(mobsNaIlha, mob)
+-- ====== STATUS DAS ILHAS ======
+local Island1 = Raid:Label("")
+spawn(function()
+    pcall(function()
+        while wait() do
+            if game.Workspace._WorldOrigin.Locations:FindFirstChild('Island 1') then
+                Island1:Set('✅: Island 1')
+            else
+                Island1:Set('❌: Island 1')
             end
         end
-    end
-    
-    if #mobsNaIlha == 0 then return false end
-    
-    -- Mata cada mob com AUTO CLICK
-    for _, mob in ipairs(mobsNaIlha) do
-        if not _G.Raiding or not EstaEmRaid() then break end
-        
-        local hum = mob:FindFirstChildOfClass("Humanoid")
-        if not hum or hum.Health <= 0 then continue end
-        
-        matou = true
-        local timeout = tick() + 8
-        
-        while _G.Raiding and mob.Parent and hum.Health > 0 and EstaEmRaid() do
-            local root = mob:FindFirstChild("HumanoidRootPart")
-            if not root or (root.Position - pos).Magnitude > ISLAND_RADIUS + 150 then
-                break
+    end)
+end)
+
+local Island2 = Raid:Label("")
+spawn(function()
+    pcall(function()
+        while wait() do
+            if game.Workspace._WorldOrigin.Locations:FindFirstChild('Island 2') then
+                Island2:Set('✅: Island 2')
+            else
+                Island2:Set('❌: Island 2')
             end
-            
-            -- ATACA COM AUTO CLICK
-            AtacarMobClick(mob)
-            
-            -- Delay igual ao Farm Level (0.15)
-            task.wait(0.15)
-            
-            if tick() > timeout then break end
+        end
+    end)
+end)
+
+local Island3 = Raid:Label("")
+spawn(function()
+    pcall(function()
+        while wait() do
+            if game.Workspace._WorldOrigin.Locations:FindFirstChild('Island 3') then
+                Island3:Set('✅: Island 3')
+            else
+                Island3:Set('❌: Island 3')
+            end
+        end
+    end)
+end)
+
+local Island4 = Raid:Label("")
+spawn(function()
+    pcall(function()
+        while wait() do
+            if game.Workspace._WorldOrigin.Locations:FindFirstChild('Island 4') then
+                Island4:Set('✅: Island 4')
+            else
+                Island4:Set('❌: Island 4')
+            end
+        end
+    end)
+end)
+
+local Island5 = Raid:Label("")
+spawn(function()
+    pcall(function()
+        while wait() do
+            if game.Workspace._WorldOrigin.Locations:FindFirstChild('Island 5') then
+                Island5:Set('✅: Island 5')
+            else
+                Island5:Set('❌: Island 5')
+            end
+        end
+    end)
+end)
+
+-- ====== TELETRANSPORTE PARA LAB ======
+Raid:Button("Teleport To Lab", function()
+    if game.PlaceId == 4442272183 then -- Sea 2
+        _tp(CFrame.new(-6438.73535, 250.645355, -4501.50684))
+    elseif game.PlaceId == 7449423635 then -- Sea 3
+        topos(CFrame.new(-5017.40869, 314.844055, -2823.0127))
+    end
+end)
+
+-- ====== SELECIONAR CHIP ======
+_G.SelectChip = ""
+Raidslist = {}
+RaidsModule = require(game.ReplicatedStorage.Raids)
+for i, v in pairs(RaidsModule.raids) do
+    table.insert(Raidslist, v)
+end
+for i, v in pairs(RaidsModule.advancedRaids) do
+    table.insert(Raidslist, v)
+end
+
+Raid:Dropdown("Select Chip", Raidslist, function(value)
+    _G.SelectChip = value
+end)
+
+Raid:Button("Buy Selected Chip", function()
+    game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("RaidsNpc", "Select", _G.SelectChip)
+end)
+
+-- ====== AUTO SELECT RAID ======
+Raid:Toggle("Auto Select Raid", false, function(value)
+    _G.AutoSelectDungeon = value
+end)
+spawn(function()
+    while wait() do
+        if _G.AutoSelectDungeon then
+            pcall(function()
+                if game:GetService("Players").LocalPlayer.Character:FindFirstChild("Flame-Flame") or game:GetService("Players").LocalPlayer.Backpack:FindFirstChild("Flame-Flame") then
+                    _G.SelectChip = "Flame"
+                elseif game:GetService("Players").LocalPlayer.Character:FindFirstChild("Ice-Ice") or game:GetService("Players").LocalPlayer.Backpack:FindFirstChild("Ice-Ice") then
+                    _G.SelectChip = "Ice"
+                elseif game:GetService("Players").LocalPlayer.Character:FindFirstChild("Quake-Quake") or game:GetService("Players").LocalPlayer.Backpack:FindFirstChild("Quake-Quake") then
+                    _G.SelectChip = "Quake"
+                elseif game:GetService("Players").LocalPlayer.Character:FindFirstChild("Light-Light") or game:GetService("Players").LocalPlayer.Backpack:FindFirstChild("Light-Light") then
+                    _G.SelectChip = "Light"
+                elseif game:GetService("Players").LocalPlayer.Character:FindFirstChild("Dark-Dark") or game:GetService("Players").LocalPlayer.Backpack:FindFirstChild("Dark-Dark") then
+                    _G.SelectChip = "Dark"
+                elseif game:GetService("Players").LocalPlayer.Character:FindFirstChild("String-String") or game:GetService("Players").LocalPlayer.Backpack:FindFirstChild("String-String") then
+                    _G.SelectChip = "String"
+                elseif game:GetService("Players").LocalPlayer.Character:FindFirstChild("Rumble-Rumble") or game:GetService("Players").LocalPlayer.Backpack:FindFirstChild("Rumble-Rumble") then
+                    _G.SelectChip = "Rumble"
+                elseif game:GetService("Players").LocalPlayer.Character:FindFirstChild("Magma-Magma") or game:GetService("Players").LocalPlayer.Backpack:FindFirstChild("Magma-Magma") then
+                    _G.SelectChip = "Magma"
+                elseif game:GetService("Players").LocalPlayer.Character:FindFirstChild("Human-Human: Buddha Fruit") or game:GetService("Players").LocalPlayer.Backpack:FindFirstChild("Human-Human: Buddha Fruit") then
+                    _G.SelectChip = "Human: Buddha"
+                elseif game:GetService("Players").LocalPlayer.Character:FindFirstChild("Sand-Sand") or game:GetService("Players").LocalPlayer.Backpack:FindFirstChild("Sand-Sand") then
+                    _G.SelectChip = "Sand"
+                elseif game:GetService("Players").LocalPlayer.Character:FindFirstChild("Bird-Bird: Phoenix") or game:GetService("Players").LocalPlayer.Backpack:FindFirstChild("Bird-Bird: Phoenix") then
+                    _G.SelectChip = "Bird: Phoenix"
+                elseif game:GetService("Players").LocalPlayer.Character:FindFirstChild("Dough") or game:GetService("Players").LocalPlayer.Backpack:FindFirstChild("Dough") then
+                    _G.SelectChip = "Dough"
+                else
+                    _G.SelectChip = "Flame"
+                end
+            end)
         end
     end
-    
-    return matou
-end
+end)
 
--- ====== COMPRA DE CHIP (COM CONTROLE) ======
-
-local function ComprarChip()
-    if EstaEmRaid() then
-        print("[RAID] Já em raid, não comprando chip")
-        return false
-    end
-    
-    if Player.Backpack:FindFirstChild("Special Microchip") then
-        print("[RAID] Já tem chip, não comprando")
-        return false
-    end
-    
-    if _G.Raid_ComprandoChip then
-        return false
-    end
-    
-    _G.Raid_ComprandoChip = true
-    
+-- ====== AUTO BUY CHIP ======
+Raid:Toggle("Auto Buy Chip", false, function(value)
+    _G.AutoBuyChip = value
+end)
+spawn(function()
     pcall(function()
-        print("[RAID] Comprando chip...")
-        local chip = _G.SelectChip or "Flame"
-        game.ReplicatedStorage.Remotes.CommF_:InvokeServer("RaidsNpc", "Select", chip)
-        task.wait(0.5)
+        while wait() do
+            if _G.AutoBuyChip then
+                if not game:GetService("Players").LocalPlayer.Backpack:FindFirstChild("Special Microchip") or not game:GetService("Players").LocalPlayer.Character:FindFirstChild("Special Microchip") then
+                    if not game:GetService("Workspace")["_WorldOrigin"].Locations:FindFirstChild("Island 1") then
+                        game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("RaidsNpc", "Select", _G.SelectChip)
+                    end
+                end
+            end
+        end
     end)
-    
-    _G.Raid_ComprandoChip = false
-    return true
-end
+end)
 
--- ====== INICIAR RAID ======
-
-local function IniciarRaid()
-    if EstaEmRaid() then
-        print("[RAID] Já em raid, ignorando")
-        return
-    end
-    
-    if not Player.Backpack:FindFirstChild("Special Microchip") then
-        ComprarChip()
-        task.wait(0.5)
-    end
-    
-    if not Player.Backpack:FindFirstChild("Special Microchip") then
-        print("[RAID] Sem chip, comprando...")
-        ComprarChip()
-        task.wait(0.5)
-    end
-    
-    if Player.Backpack:FindFirstChild("Special Microchip") then
+-- ====== AUTO START RAID ======
+Raid:Toggle("Auto Start Raid", false, function(value)
+    _G.Auto_StartRaid = value
+end)
+spawn(function()
+    while wait(.1) do
         pcall(function()
-            print("[RAID] Iniciando raid!")
-            if game.PlaceId == 4442272183 then -- Sea 2
-                Teleportar(CFrame.new(-6438.73535, 250.645355, -4501.50684))
-                fireclickdetector(workspace.Map.CircleIsland.RaidSummon2.Button.Main.ClickDetector)
-            elseif game.PlaceId == 7449423635 then -- Sea 3
-                Teleportar(CFrame.new(-5097.93164, 316.447021, -3142.66602))
-                fireclickdetector(workspace.Map["Boat Castle"].RaidSummon2.Button.Main.ClickDetector)
+            if _G.Auto_StartRaid then
+                if game:GetService("Players")["LocalPlayer"].PlayerGui.Main.Timer.Visible == false then
+                    if not game:GetService("Workspace")["_WorldOrigin"].Locations:FindFirstChild("Island 1") and (game:GetService("Players").LocalPlayer.Backpack:FindFirstChild("Special Microchip") or game:GetService("Players").LocalPlayer.Character:FindFirstChild("Special Microchip")) then
+                        if game.PlaceId == 4442272183 then -- Sea 2
+                            fireclickdetector(game:GetService("Workspace").Map.CircleIsland.RaidSummon2.Button.Main.ClickDetector)
+                        elseif game.PlaceId == 7449423635 then -- Sea 3
+                            fireclickdetector(game:GetService("Workspace").Map["Boat Castle"].RaidSummon2.Button.Main.ClickDetector)
+                        end
+                    end
+                end
             end
-            task.wait(2)
         end)
     end
-end
+end)
 
--- ====== THREAD PRINCIPAL DA RAID (VOADOR COM AUTO CLICK) ======
-
-local RaidThread = nil
-local IlhaAtual = 1
-local IlhaLock = nil
-
-local function StartRaid()
-    if RaidThread then return end
-    _G.Raiding = true
-    
-    RaidThread = task.spawn(function()
-        print("[RAID] 🚀 INICIANDO RAID COM AUTO CLICK (M1)!")
-        
-        while task.wait(0.2) do
-            if not _G.Raiding then break end
-            
-            -- Se não está em raid, inicia uma
-            if not EstaEmRaid() then
-                print("[RAID] Fora da raid → iniciando...")
-                IniciarRaid()
-                task.wait(1)
-                
-                if not EstaEmRaid() then
-                    task.wait(2)
-                    continue
+-- ====== KILL AURA (MATA TODOS OS MOBS) ======
+Raid:Toggle("Kill Aura", false, function(value)
+    _G.Kill_Aura = value
+end)
+spawn(function()
+    pcall(function()
+        while wait() do
+            if _G.Kill_Aura then
+                if game:GetService("Players")["LocalPlayer"].PlayerGui.Main.Timer.Visible == true then
+                    for i, v in pairs(game:GetService("Workspace").Enemies:GetDescendants()) do
+                        if v:FindFirstChild("Humanoid") and v:FindFirstChild("HumanoidRootPart") and v.Humanoid.Health > 0 then
+                            pcall(function()
+                                repeat wait()
+                                    sethiddenproperty(game:GetService("Players").LocalPlayer, "SimulationRadius", math.huge)
+                                    v.Humanoid.Health = 0
+                                    v.HumanoidRootPart.CanCollide = false
+                                until not _G.Kill_Aura or not v.Parent or v.Humanoid.Health <= 0
+                            end)
+                        end
+                    end
                 end
-            end
-            
-            -- Está em raid → farmar
-            local char = Player.Character
-            local hrp = char and char:FindFirstChild("HumanoidRootPart")
-            if not hrp then 
-                task.wait(1)
-                continue 
-            end
-            
-            -- Escolhe a melhor ilha
-            if not IlhaLock or not IlhaLock.Parent then
-                IlhaAtual, IlhaLock = MelhorIlha()
-                if IlhaLock then
-                    print("[RAID] Indo para " .. Islands[IlhaAtual])
-                end
-            end
-            
-            if not IlhaLock then
-                task.wait(1)
-                continue
-            end
-            
-            -- ===== TELEPORTE VOADOR PARA ILHA =====
-            local dist = (hrp.Position - IlhaLock.Position).Magnitude
-            
-            if dist > ISLAND_RADIUS + 50 then
-                Teleportar(IlhaLock.CFrame * CFrame.new(0, 80, 0))
-                task.wait(0.3)
-                Teleportar(IlhaLock.CFrame * CFrame.new(0, 30, 0))
-                task.wait(0.3)
-                continue
-            end
-            
-            -- ===== LIMPA A ILHA COM AUTO CLICK =====
-            local temMob = TemMobNaIlha(IlhaLock.Position)
-            
-            if temMob then
-                print("[RAID] 🖱️ Limpando " .. Islands[IlhaAtual] .. " com Auto Click!")
-                LimparIlhaClick(IlhaLock.Position)
-            else
-                print("[RAID] ✅ " .. Islands[IlhaAtual] .. " limpa!")
-                IlhaLock = nil
-                IlhaAtual, IlhaLock = MelhorIlha()
-                
-                if IlhaLock then
-                    print("[RAID] Indo para " .. Islands[IlhaAtual])
-                    Teleportar(IlhaLock.CFrame * CFrame.new(0, 80, 0))
-                    task.wait(0.5)
-                end
-            end
-            
-            -- Verifica se a raid acabou
-            if not EstaEmRaid() then
-                print("[RAID] ⏹️ Raid terminada!")
-                IlhaLock = nil
-                IlhaAtual = 1
             end
         end
-        
-        print("[RAID] ⏹️ Auto Raid parado")
-        RaidThread = nil
     end)
-end
+end)
 
--- ====== PARAR RAID ======
+-- ====== AUTO NEXT ISLAND (VOANDO) ======
+Raid:Toggle("Auto Next Island", false, function(value)
+    _G.Auto_Dungeon = value
+    StopTween(_G.Auto_Dungeon)
+end)
+spawn(function()
+    pcall(function()
+        while wait() do
+            if _G.Auto_Dungeon then
+                if game:GetService("Players")["LocalPlayer"].PlayerGui.Main.Timer.Visible == true then
+                    if game:GetService("Workspace")["_WorldOrigin"].Locations:FindFirstChild("Island 5") then
+                        topos(game:GetService("Workspace")["_WorldOrigin"].Locations:FindFirstChild("Island 5").CFrame * RaidPos)
+                    elseif game:GetService("Workspace")["_WorldOrigin"].Locations:FindFirstChild("Island 4") then
+                        topos(game:GetService("Workspace")["_WorldOrigin"].Locations:FindFirstChild("Island 4").CFrame * RaidPos)
+                    elseif game:GetService("Workspace")["_WorldOrigin"].Locations:FindFirstChild("Island 3") then
+                        topos(game:GetService("Workspace")["_WorldOrigin"].Locations:FindFirstChild("Island 3").CFrame * RaidPos)
+                    elseif game:GetService("Workspace")["_WorldOrigin"].Locations:FindFirstChild("Island 2") then
+                        topos(game:GetService("Workspace")["_WorldOrigin"].Locations:FindFirstChild("Island 2").CFrame * RaidPos)
+                    elseif game:GetService("Workspace")["_WorldOrigin"].Locations:FindFirstChild("Island 1") then
+                        topos(game:GetService("Workspace")["_WorldOrigin"].Locations:FindFirstChild("Island 1").CFrame * RaidPos)
+                    end
+                end
+            end
+        end
+    end)
+end)
+
+-- ====== AUTO AWAKENING ======
+Raid:Toggle("Auto Awanken Fruit", false, function(value)
+    _G.Auto_Awakener = value
+end)
+spawn(function()
+    pcall(function()
+        while wait(.1) do
+            if _G.Auto_Awakener then
+                game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("Awakener", "Check")
+                game:GetService("ReplicatedStorage").Remotes.CommF_:InvokeServer("Awakener", "Awaken")
+            end
+        end
+    end)
+end)
 
 local function StopRaid()
     _G.Raiding = false
